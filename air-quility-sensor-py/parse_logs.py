@@ -4,7 +4,7 @@
 import argparse
 import struct
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -15,7 +15,10 @@ MAGIC = 0xA5C3
 ENTRIES_PER_BLOCK = 12
 BLOCK_SIZE = 8 + ENTRIES_PER_BLOCK * 8
 SAMPLE_INTERVAL = timedelta(minutes=5)
+TIME_MARKER_TOLERANCE = timedelta(minutes=30)
 SWISS_TIMEZONE = ZoneInfo("Europe/Zurich")
+MORNING_MARKER = 1
+NIGHT_MARKER = 2
 BLOCK_HEADER = struct.Struct("<HHI")
 ENTRY = struct.Struct("<HhHH")
 
@@ -27,6 +30,7 @@ RECORD_DTYPE = np.dtype(
         ("temp", np.float64),
         ("humidity", np.float64),
         ("open", np.uint16),
+        ("time_marker", np.uint8),
     ]
 )
 
@@ -44,7 +48,9 @@ def crc16_ccitt_false(data: bytes) -> int:
     return crc
 
 
-def parse_file(path: Path) -> list[tuple[int, str, int, float, float, int]]:
+def parse_file(
+    path: Path,
+) -> list[tuple[int, str, int, float, float, int, int]]:
     """Parse all complete blocks in one binary log file."""
     data = path.read_bytes()
     if len(data) % BLOCK_SIZE:
@@ -85,6 +91,7 @@ def parse_file(path: Path) -> list[tuple[int, str, int, float, float, int]]:
                     temp_x100 / 100.0,
                     humidity_x100 / 100.0,
                     open_seconds,
+                    0,
                 )
             )
 
@@ -94,8 +101,10 @@ def parse_file(path: Path) -> list[tuple[int, str, int, float, float, int]]:
 def parse_logs(log_dir: Path | str | None = None) -> np.ndarray:
     """Parse every ``.bin`` file in a directory and return sorted records.
     The structured array has ``unix_timestamp`` and Swiss-local ``timestamp``
-    fields, plus ``co2`` (ppm), ``temp`` (°C), ``humidity`` (%), and ``open``
-    (seconds).
+    fields, sensor fields, and a ``time_marker`` bitmask: 1 for the sample
+    closest to 07:00, 2 for the sample closest to 23:00, or 3 if both select
+    the same sample. Targets are marked only when a real sample is within
+    ``TIME_MARKER_TOLERANCE``.
     """
     directory = (
         Path(log_dir)
@@ -110,7 +119,50 @@ def parse_logs(log_dir: Path | str | None = None) -> np.ndarray:
         records.extend(parse_file(path))
 
     result = np.array(records, dtype=RECORD_DTYPE)
-    return np.sort(result, order="unix_timestamp")
+    return mark_time_samples(np.sort(result, order="unix_timestamp"))
+
+
+def mark_time_samples(records: np.ndarray) -> np.ndarray:
+    """Mark the closest real sample to 07:00 and 23:00 within the tolerance."""
+    marked_records = records.copy()
+    marked_records["time_marker"] = 0
+
+    daily_indices: dict[date, list[int]] = {}
+    for index, timestamp in enumerate(marked_records["unix_timestamp"]):
+        local_date = datetime.fromtimestamp(
+            int(timestamp), SWISS_TIMEZONE
+        ).date()
+        daily_indices.setdefault(local_date, []).append(index)
+
+    for local_date, indices in daily_indices.items():
+        for hour, marker in ((7, MORNING_MARKER), (23, NIGHT_MARKER)):
+            target_timestamp = int(
+                datetime(
+                    local_date.year,
+                    local_date.month,
+                    local_date.day,
+                    hour,
+                    tzinfo=SWISS_TIMEZONE,
+                ).timestamp()
+            )
+            closest_index = min(
+                indices,
+                key=lambda index: (
+                    abs(
+                        int(marked_records["unix_timestamp"][index])
+                        - target_timestamp
+                    ),
+                    int(marked_records["unix_timestamp"][index]),
+                ),
+            )
+            distance = abs(
+                int(marked_records["unix_timestamp"][closest_index])
+                - target_timestamp
+            )
+            if distance <= TIME_MARKER_TOLERANCE.total_seconds():
+                marked_records["time_marker"][closest_index] |= marker
+
+    return marked_records
 
 
 def fill_gaps(records: np.ndarray) -> np.ndarray:
@@ -138,7 +190,11 @@ def fill_gaps(records: np.ndarray) -> np.ndarray:
                 (
                     timestamp,
                     timestamp_text,
-                    0, 0.0, 0.0, 0
+                    0,
+                    0.0,
+                    0.0,
+                    0,
+                    0,
                 )
             )
 

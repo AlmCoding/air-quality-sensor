@@ -9,7 +9,13 @@ from pathlib import Path
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
-from parse_logs import SWISS_TIMEZONE, fill_gaps, parse_logs
+from parse_logs import (
+    MORNING_MARKER,
+    NIGHT_MARKER,
+    SWISS_TIMEZONE,
+    fill_gaps,
+    parse_logs,
+)
 
 
 def main() -> int:
@@ -45,6 +51,11 @@ def main() -> int:
 
     for axis, (field, label, color) in zip(axes, series):
         axis.plot(times, records[field], color=color)
+        for marker_time, marker in zip(times, records["time_marker"]):
+            if marker & MORNING_MARKER:
+                axis.axvline(marker_time, color="green", alpha=0.7)
+            if marker & NIGHT_MARKER:
+                axis.axvline(marker_time, color="red", alpha=0.7)
         axis.set_ylabel(label)
         axis.grid(True, alpha=0.3)
 
