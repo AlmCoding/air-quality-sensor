@@ -2,40 +2,53 @@
 
 #include "Servo.h"
 
-#include <cerrno>
 #include <cctype>
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 
-namespace {
-constexpr uint32_t kRs485BaudRate = 115200;
+#ifndef ENABLE_RS485_HEARTBEAT
+#define ENABLE_RS485_HEARTBEAT 0
+#endif
 
-// RS485 Modbus Pins
-constexpr uint8_t MODBUS_RX_PIN = 20; // UART1 RX
-constexpr uint8_t MODBUS_TX_PIN = 21; // UART1 TX
-constexpr uint8_t MODBUS_RE_PIN = 10; // RS485 driver enable
+namespace {
+#if ENABLE_RS485_HEARTBEAT
+constexpr uint32_t kHeartbeatIntervalMs = 3000;
+#endif
 } // namespace
 
 SerialCom::SerialCom(Servo &servo, float maxSpeedDegreesPerSecond,
-                     float accelerationDegreesPerSecondSquared)
-    : servo_(servo),
-      maxSpeedDegreesPerSecond_(maxSpeedDegreesPerSecond),
+                     float accelerationDegreesPerSecondSquared,
+                     uint32_t rs485BaudRate)
+    : servo_(servo), maxSpeedDegreesPerSecond_(maxSpeedDegreesPerSecond),
       accelerationDegreesPerSecondSquared_(
-          accelerationDegreesPerSecondSquared) {}
+          accelerationDegreesPerSecondSquared),
+      rs485BaudRate_(rs485BaudRate) {}
 
 void SerialCom::begin() {
   pinMode(MODBUS_RE_PIN, OUTPUT);
   digitalWrite(MODBUS_RE_PIN, LOW);
-  Serial1.begin(kRs485BaudRate, SERIAL_8N1, MODBUS_RX_PIN, MODBUS_TX_PIN);
+  Serial1.begin(rs485BaudRate_, SERIAL_8N1, MODBUS_RX_PIN, MODBUS_TX_PIN);
+#if ENABLE_RS485_HEARTBEAT
+  lastHeartbeatMs_ = millis();
+#endif
 }
 
-bool SerialCom::process() {
+bool SerialCom::run() {
+#if ENABLE_RS485_HEARTBEAT
+  const uint32_t now = millis();
+  if (now - lastHeartbeatMs_ >= kHeartbeatIntervalMs) {
+    respond(Serial1, "alive\n", true);
+    lastHeartbeatMs_ = now;
+  }
+#endif
+
   return processPort(Serial, Serial, usbBuffer_, false) &&
          processPort(Serial1, Serial1, rs485Buffer_, true);
 }
 
-bool SerialCom::processPort(Stream &input, Print &output,
-                            CommandBuffer &buffer, bool isRs485) {
+bool SerialCom::processPort(Stream &input, Print &output, CommandBuffer &buffer,
+                            bool isRs485) {
   while (input.available() > 0) {
     const int nextByte = input.read();
     if (nextByte < 0) {
@@ -126,8 +139,7 @@ bool SerialCom::processLine(const char *line, Print &output, bool isRs485) {
   }
 
   respond(output, "OK\n", isRs485);
-  return servo_.setAngle(static_cast<float>(angle),
-                         maxSpeedDegreesPerSecond_,
+  return servo_.setAngle(static_cast<float>(angle), maxSpeedDegreesPerSecond_,
                          accelerationDegreesPerSecondSquared_);
 }
 

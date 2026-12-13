@@ -14,23 +14,24 @@
 #endif
 
 namespace {
+constexpr uint32_t kRs485BaudRate = 115200;
 constexpr uint8_t kServoPin = 0;
-constexpr float kServoMaxSpeedDegreesPerSecond = 60.0f;
-constexpr float kServoAccelerationDegreesPerSecondSquared = 60.0f;
+constexpr float kServoMaxSpeedDegreesPerSecond = 32.0f;
+constexpr float kServoAccelerationDegreesPerSecondSquared = 32.0f;
 
 Servo servo(kServoPin);
 SerialCom serialCom(servo, kServoMaxSpeedDegreesPerSecond,
-                    kServoAccelerationDegreesPerSecondSquared);
+                    kServoAccelerationDegreesPerSecondSquared, kRs485BaudRate);
 
 } // namespace
 
 void setup() {
   setCpuFrequencyMhz(160);
-  Serial.begin(921600);
+  Serial.begin(115200);
 
 #if (ENABLE_DEBUG_OUTPUT == 1)
   delay(3000);
-  Serial.begin(921600);
+  Serial.begin(115200);
   while (!Serial) {
     delay(100);
   }
@@ -49,7 +50,7 @@ void setup() {
 }
 
 void loop() {
-  if (!serialCom.process()) {
+  if (!serialCom.run()) {
     DEBUG_ERROR("Failed to process serial communication!");
   }
 }
