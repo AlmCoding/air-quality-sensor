@@ -10,9 +10,10 @@ upload the filesystem image with PlatformIO's `buildfs` and `uploadfs` targets.
 ## LittleFS file-list API
 
 The file-list server connects to the configured Wi-Fi network for 10 minutes
-after boot (temporarily enabled for button testing) or when the button connected
-between GPIO4 and GND is pressed. Its IP address is printed in the serial log.
-Open the address from a device on the same Wi-Fi network.
+when the button connected between GPIO4 and GND is held for at least 3 seconds.
+Its IP address is printed in the serial log. Open the address from a device on
+the same Wi-Fi network. A shorter button press toggles the window state; CO2
+automation resumes after the 12-second manual override.
 
 Request the contents of a directory with `GET /api/files?path=...`. The `path`
 parameter is URL-encoded and defaults to `/` when omitted. For example, replace

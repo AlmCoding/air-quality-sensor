@@ -14,9 +14,9 @@ public:
   bool run();
 
 private:
-  static constexpr uint8_t MODBUS_RX_PIN = 20;
-  static constexpr uint8_t MODBUS_TX_PIN = 21;
-  static constexpr uint8_t MODBUS_RE_PIN = 10;
+  static constexpr uint8_t kRxPin = 20;
+  static constexpr uint8_t kTxPin = 21;
+  static constexpr uint8_t kRePin = 10;
   static constexpr size_t kMaxCommandLength = 32;
 
   struct CommandBuffer {

@@ -6,7 +6,6 @@ struct SampleData {
   uint16_t co2Ppm;
   float tempC;
   float humidityPct;
-  bool windowOpen;
 };
 
 struct TimeData {
@@ -25,6 +24,7 @@ public:
   bool init();
   void drawTime(const TimeData &time);
   void drawSample(const SampleData &sample);
+  void drawWindowOpen(bool windowOpen);
   void drawSyncing();
 
 private:

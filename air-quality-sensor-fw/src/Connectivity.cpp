@@ -40,7 +40,6 @@ constexpr char kNtpServer[] = "pool.ntp.org";
 constexpr uint32_t kWifiConnectTimeoutMillis = 10000;
 constexpr uint32_t kTimeSyncTimeoutMillis = 10000;
 constexpr int32_t kDailySyncHour = 20;
-constexpr uint8_t kServiceButtonPin = 4;
 constexpr uint32_t kFileServerDurationMillis = 10 * 60 * 1000;
 
 WebServer fileServer(80);
@@ -179,8 +178,6 @@ Connectivity &Connectivity::instance() {
 }
 
 bool Connectivity::init() {
-  pinMode(kServiceButtonPin, INPUT_PULLUP);
-
   setupFileServer();
 
   setenv("TZ", kTimeZone, 1);
@@ -200,17 +197,12 @@ bool Connectivity::init() {
   }
 
   initialized_ = true;
-  startFileServer();
   return true;
 }
 
 void Connectivity::run() {
   if (!initialized_) {
     return;
-  }
-
-  if (digitalRead(kServiceButtonPin) == LOW) {
-    startFileServer();
   }
 
   if (fileServerActive_) {

@@ -32,6 +32,31 @@ bool Sampler::init() {
   return true;
 }
 
+void Sampler::setWindowOpen(bool windowOpen) {
+  if (windowOpen_ == windowOpen) {
+    return;
+  }
+
+  const uint32_t currentMillis = millis();
+  if (windowOpen_) {
+    if (windowOpenStartMillis_ != 0) {
+      windowOpenSeconds_ =
+          static_cast<uint32_t>(currentMillis - windowOpenStartMillis_) /
+          1000UL;
+    }
+    windowOpenStartMillis_ = 0;
+  } else {
+    windowOpenStartMillis_ = currentMillis;
+  }
+  windowOpen_ = windowOpen;
+}
+
+uint32_t Sampler::getCo2Ppm() const { return co2Ppm_; }
+
+float Sampler::getTemperatureC() const { return tempC_; }
+
+float Sampler::getHumidityPercent() const { return rhPct_; }
+
 void Sampler::run() {
   if (!initialized_) {
     return;
@@ -52,6 +77,9 @@ void Sampler::run() {
   if (kScd41Enabled && !readMeasurement(co2Ppm, tempC, rhPct)) {
     return;
   }
+  co2Ppm_ = co2Ppm;
+  tempC_ = tempC;
+  rhPct_ = rhPct;
   recordSampleTime();
 
   // Run window open/close control logic here, so that the window open time is
@@ -69,7 +97,7 @@ void Sampler::run() {
   }
 
   // Update the display with the latest sample data.
-  Display::instance().drawSample({co2Ppm, tempC, rhPct, windowOpen_});
+  Display::instance().drawSample({co2Ppm, tempC, rhPct});
 
   if (!kScd41Enabled) {
     return;

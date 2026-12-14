@@ -11,6 +11,7 @@ public:
 
   bool init();
   void run();
+  void startFileServer();
 
 private:
   Connectivity() = default;
@@ -21,7 +22,6 @@ private:
   bool connectToWifi();
   bool syncTime();
   void setupFileServer();
-  void startFileServer();
   void stopFileServer();
 
   std::atomic_bool timeSyncReceived_{false};

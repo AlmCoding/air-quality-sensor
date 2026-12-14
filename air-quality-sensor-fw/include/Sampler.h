@@ -8,6 +8,10 @@ class Sampler {
 public:
   bool init();
   void run();
+  void setWindowOpen(bool windowOpen);
+  uint32_t getCo2Ppm() const;
+  float getTemperatureC() const;
+  float getHumidityPercent() const;
 
 private:
   static constexpr bool kScd41Enabled = true;
@@ -38,6 +42,9 @@ private:
   uint32_t lastDisplayedMinute_ = 0;
   bool hasDisplayedTime_ = false;
   bool windowOpen_ = false;
+  uint32_t co2Ppm_ = 0;
+  float tempC_ = 0.0f;
+  float rhPct_ = 0.0f;
   uint32_t windowOpenSeconds_ = 0;
   uint32_t windowOpenStartMillis_ = 0;
   uint32_t sampleCounter_ =
